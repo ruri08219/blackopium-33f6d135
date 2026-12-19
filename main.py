@@ -43,6 +43,20 @@ REQUIRED_PARTS = PUBLIC_NOTES + [
     "patch-test on inner elbow",
 ]
 BOTTLE_ML = 30
+# The recipe is split-top: half the top notes go in before maceration, the
+# other half on day 14. Both halves together must rebuild the stated top.
+TOP_TENTHS = {"pear accord": 4, "pink pepper oil": 2}
+TOP_HALF_TENTHS = {"pear accord": 2, "pink pepper oil": 1}
+# 3.4g oils in 20.0g total is a 17% EDP-strength blend.
+STRENGTH_PCT = 17
+# Mixing order a beginner follows: weigh, dilute, macerate, late top, cure.
+STEP_ORDER = [
+    "1. Weigh base, heart",
+    "2. Add alcohol",
+    "3. Macerate 14 days",
+    "4. Day 14: add the other 0.2g + 0.1g top",
+    "then cure 3 days",
+]
 
 
 def check_gate(text):
@@ -65,6 +79,19 @@ def check_gate(text):
     fill_ml = (ALCOHOL_TENTHS / 10) / 0.79 + (oils / 10) / 0.9
     if fill_ml > BOTTLE_ML:
         raise SystemExit(f"gate: 20.0g fills {fill_ml:.0f}ml, over the {BOTTLE_ML}ml bottle")
+    # Strength: oils must be the stated share of the finished 20.0g batch.
+    if oils * 100 != STRENGTH_PCT * total:
+        raise SystemExit(f"gate: oils are {oils * 100 / total:.0f}% of the batch, not {STRENGTH_PCT}%")
+    # Split-top: the two halves added in steps 1 and 4 must rebuild the top.
+    for name, full in TOP_TENTHS.items():
+        if OILS_TENTHS[name] != full or TOP_HALF_TENTHS[name] * 2 != full:
+            raise SystemExit(f"gate: split-top halves do not rebuild {name}")
+    if "half the top (0.2g pear + 0.1g pink pepper)" not in text:
+        raise SystemExit("gate: step 1 does not state the first top half")
+    # Steps must appear in the order a beginner performs them.
+    positions = [text.find(step) for step in STEP_ORDER]
+    if -1 in positions or positions != sorted(positions):
+        raise SystemExit("gate: mixing steps are missing or out of order")
 
 
 check_gate(ENTRY)
